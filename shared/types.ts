@@ -1,0 +1,113 @@
+// Le modèle, partagé entre le serveur et l'interface.
+
+/** Une édition quotidienne (le journal du jour) ou un dossier (le sujet approfondi du jour). */
+export const EDITION_KINDS = ['daily', 'theme'] as const;
+export type EditionKind = (typeof EDITION_KINDS)[number];
+
+/** La parole d'un agent du QG, recueillie par le Journaliste. */
+export interface Interview {
+  /** id de l'agent (« coach », « developpeur »…) */
+  agent: string;
+  /** son nom affiché */
+  name: string;
+  text: string;
+}
+
+/** Un chiffre clé de l'édition. */
+export interface Kpi {
+  label: string;
+  value: string;
+  hint?: string;
+}
+
+export interface Source {
+  title: string;
+  url: string;
+}
+
+export interface Edition {
+  id: string;
+  /** AAAA-MM-JJ : le jour couvert, qui est aussi la date de parution */
+  date: string;
+  kind: EditionKind;
+  /** id du sujet (dossiers seulement) */
+  theme: string | null;
+  title: string;
+  /** 2 ou 3 phrases */
+  summary: string;
+  /** markdown */
+  body: string;
+  interviews: Interview[];
+  kpis: Kpi[];
+  sources: Source[];
+  /** ce qu'a coûté l'édition, en $ */
+  cost: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Une édition dans une liste : tout sauf le corps. */
+export type EditionSummary = Omit<Edition, 'body'>;
+
+/** Ce qu'on montre pour un jour : sa quotidienne, ses dossiers, et les jours voisins qui ont une édition. */
+export interface Day {
+  date: string | null;
+  daily: Edition | null;
+  /** le premier dossier du jour */
+  theme: Edition | null;
+  themes: Edition[];
+  prev: string | null;
+  next: string | null;
+}
+
+// ── réglages ──
+export const WEEKDAYS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+export const WEEKDAY_LABEL: Record<Weekday, string> = { lun: 'Lundi', mar: 'Mardi', mer: 'Mercredi', jeu: 'Jeudi', ven: 'Vendredi', sam: 'Samedi', dim: 'Dimanche' };
+
+/** Ce que le Journaliste fait pour un sujet. */
+export const THEME_KINDS = ['qg', 'agent', 'veille', 'maison'] as const;
+export type ThemeKind = (typeof THEME_KINDS)[number];
+export const THEME_KIND_LABEL: Record<ThemeKind, string> = {
+  qg: 'Bilan du QG',
+  agent: 'Rapport d’un agent',
+  veille: 'Veille web',
+  maison: 'Bilan de la maison',
+};
+export const THEME_KIND_HINT: Record<ThemeKind, string> = {
+  qg: 'Le bilan de la semaine de l’équipe du QG',
+  agent: 'Un rapport approfondi demandé à un agent du QG',
+  veille: 'Une recherche web du Journaliste',
+  maison: 'Le grand bilan Home Assistant : batteries, appareils hors ligne, ce qu’il faut changer',
+};
+
+export interface Theme {
+  /** [a-z0-9-]+ */
+  id: string;
+  label: string;
+  kind: ThemeKind;
+  /** ce que le Journaliste doit creuser */
+  brief: string;
+  /** id de l'agent interrogé (type « agent » seulement) */
+  agent?: string;
+}
+
+export interface Settings {
+  /** heure de parution, HH:MM */
+  hour: string;
+  /** le sujet approfondi de chaque jour (id de sujet), ou rien */
+  schedule: Record<Weekday, string | null>;
+  themes: Theme[];
+}
+
+/** Jour de la semaine d'une date AAAA-MM-JJ. */
+export function weekdayOf(date: string): Weekday {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return WEEKDAYS[(new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7]!;
+}
+
+/** Date du jour (fuseau de la machine : Europe/Paris en production), AAAA-MM-JJ. */
+export function today(now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}

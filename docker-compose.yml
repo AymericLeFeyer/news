@@ -1,0 +1,24 @@
+# Stack Dockhand : un seul service, un volume pour la base SQLite (éditions et réglages).
+# Pas d'authentification pour l'interface : l'accès passe par Pangolin (news.lefeyer.fr) ou le réseau local.
+# Seules les routes du Journaliste (/api/agent/*) sont ouvertes sans Pangolin : elles demandent le jeton NEWS_TOKEN.
+# L'image est construite par la CI (.github/workflows/release.yml) et publiée sur GHCR.
+
+services:
+  news:
+    image: ghcr.io/aymericlefeyer/news:${TAG:-latest}
+    container_name: news
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      # Adresse publique : origine autorisée pour les écritures depuis l'interface.
+      PUBLIC_URL: ${PUBLIC_URL:-https://news.lefeyer.fr}
+      # Jeton du Journaliste (24 caractères au moins) ; absent, les routes /api/agent/* répondent 503.
+      NEWS_TOKEN: ${NEWS_TOKEN:-}
+    volumes:
+      - news-data:/app/data
+    ports:
+      - '${WEB_PORT:-3300}:3000'
+
+volumes:
+  news-data:
+    name: news-data

@@ -1,0 +1,15 @@
+# CLAUDE.md — News
+
+La gazette quotidienne du QG AyLabs (`~/Git/qg-aylabs`) : l'agent Journaliste (sur le Mac) écrit chaque jour une édition et un dossier, les pousse ici par l'API ; News les affiche et garde les réglages (heure de parution, sujet approfondi de chaque jour). Node 24 TypeScript (type stripping), `node:http`, `node:sqlite`, zod ; interface React 19 + Vite + Tailwind 4 + Vibe Design 1.9.0 (même base que `~/Git/projets`).
+
+## Modèle (`shared/types.ts`)
+- `Edition` : `date` (AAAA-MM-JJ, jour couvert = parution), `kind` `daily` | `theme`, `theme` (id du sujet, dossiers seulement), `title`, `summary`, `body` (markdown), `interviews` [{agent, name, text}], `kpis` [{label, value, hint?}], `sources` [{title, url}], `cost` ($). Unique par (date, kind, theme) : republier remplace (même id).
+- `Settings` (une ligne JSON) : `hour` HH:MM, `schedule` { lun…dim → id de sujet ou null }, `themes` [{id, label, kind `qg`|`agent`|`veille`|`maison`, brief, agent?}]. Sujets par défaut dans `server/seed.ts` (premier démarrage seulement).
+
+## API (`server/routes.ts`)
+- Interface, sans auth (Pangolin) : `GET /api/editions?kind=&theme=&before=&limit=` (sans body), `GET /api/editions/latest` (jour le plus récent : `{date, daily, theme, themes, prev, next}`), `GET /api/editions/day/:date`, `GET/DELETE /api/editions/:id`, `GET/PUT /api/settings`.
+- Journaliste, `Authorization: Bearer <NEWS_TOKEN>` (≥ 24 caractères, comparé à temps constant, vérifié avant de lire le corps ; absent → 503) : `GET /api/agent/settings` (réglages + `today: {date, weekday, theme}`), `GET /api/agent/editions?limit=&kind=&theme=` (avec body, 7 par défaut, 30 au plus), `POST /api/agent/editions` (upsert, corps ≤ 200 Ko). Seules ces routes passent sans la connexion Pangolin (news.lefeyer.fr).
+- Le Markdown est rendu par `web/src/components/Markdown.tsx` en éléments React (jamais de HTML injecté, liens http(s)/mailto seulement).
+
+## Déploiement
+Commit sur main puis `~/.claude/bin/ship ~/Git/news` (pipeline Release → stack Dockhand `news`, port 3300, volume `news-data`, variable `NEWS_TOKEN`). Tests : `npm test` (serveur réel sur un port libre), `npm run typecheck`.

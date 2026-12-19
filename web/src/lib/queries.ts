@@ -1,7 +1,7 @@
 // Données de l'appli : lectures et écritures (react-query).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { Day, EditionKind, EditionSummary, Settings, TeamAgent } from '@shared/types';
+import type { Day, Edition, EditionKind, EditionSummary, Settings, TeamAgent } from '@shared/types';
 import { api } from './api';
 
 /** Le jour le plus récent (sans date) ou un jour donné : quotidienne, dossiers, jours voisins. */
@@ -41,6 +41,20 @@ export function useDeleteEdition() {
     onSuccess: () => {
       for (const key of ['day', 'editions']) void qc.invalidateQueries({ queryKey: [key] });
       toast.success('Édition supprimée');
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** « Ajouter une tâche » : l'action n° `index` d'une édition part dans Projets. */
+export function useAddTask() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, index }: { id: string; index: number }) =>
+      api<{ edition: Edition; taskId: string; url: string; created: boolean }>(`/api/editions/${id}/actions/${index}/task`, 'POST'),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['day'] });
+      toast.success(r.created ? 'Tâche ajoutée dans Projets' : 'Cette tâche est déjà dans Projets');
     },
     onError: (e: Error) => toast.error(e.message),
   });

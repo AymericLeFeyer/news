@@ -1,9 +1,10 @@
 // L'API : éditions et réglages pour l'interface, et les routes du Journaliste (/api/agent/*, jeton Bearer).
 import { z } from 'zod';
-import { route, parse, notFound, checkAgent } from './http.ts';
-import { deleteEdition, getDay, getEdition, getSettings, listEditions, listFullEditions, saveSettings, upsertEdition } from './db.ts';
+import { route, parse, notFound, checkAgent, HttpError } from './http.ts';
+import { deleteEdition, getDay, getEdition, getSettings, listEditions, listFullEditions, saveSettings, setActionTask, upsertEdition } from './db.ts';
+import { createTask, taskUrl } from './projets.ts';
 import { team } from './qg.ts';
-import { EDITION_KINDS, THEME_KINDS, WEEKDAYS, today, weekdayOf, type Settings } from '../shared/types.ts';
+import { DEFAULT_STORY, EDITION_KINDS, THEME_KINDS, WEEKDAYS, today, weekdayOf, type Settings } from '../shared/types.ts';
 
 const SLUG = z.string().regex(/^[a-z0-9-]+$/, 'Identifiant attendu en minuscules, chiffres et tirets').max(40);
 const TEXT = (max: number) => z.string().trim().max(max);
@@ -62,6 +63,28 @@ route('GET', '/api/editions/latest', () => getDay());
 /** Un jour donné (navigation jour précédent / suivant). */
 route('GET', '/api/editions/day/:date', ({ params }) => getDay(parse(DATE, params.date, 'date')));
 route('GET', '/api/editions/:id', ({ params }) => getEdition(params.id!) ?? (() => { throw notFound(); })());
+
+/** Les actions en cours de création : un double clic ne crée pas deux tâches. */
+const creating = new Set<string>();
+
+/** « Ajouter une tâche » : l'action n° `i` de l'édition devient une tâche dans Projets (une seule fois). */
+route('POST', '/api/editions/:id/actions/:i/task', async ({ params }) => {
+  const e = getEdition(params.id!);
+  if (!e) throw notFound();
+  const i = parse(z.coerce.number().int().min(0), params.i, 'i');
+  const a = e.actions[i];
+  if (!a) throw notFound();
+  if (a.taskId) return { edition: e, taskId: a.taskId, url: taskUrl(a.project, a.taskId), created: false };
+  const key = `${e.id}:${i}`;
+  if (creating.has(key)) throw new HttpError(409, 'La tâche est déjà en cours de création');
+  creating.add(key);
+  try {
+    const taskId = await createTask(e, a);
+    return { edition: setActionTask(e.id, i, taskId), taskId, url: taskUrl(a.project, taskId), created: true };
+  } finally {
+    creating.delete(key);
+  }
+});
 route('DELETE', '/api/editions/:id', ({ params }) => { if (!deleteEdition(params.id!)) throw notFound(); return { ok: true }; });
 
 // ── le Journaliste ──
@@ -79,6 +102,13 @@ const EDITION = z.object({
     hint: TEXT(300).optional(),
   })).max(16).default([]),
   sources: z.array(z.object({ title: TEXT(300).min(1), url: z.url({ protocol: /^https?$/ }).max(2000) })).max(60).default([]),
+  // ce qui mérite une tâche : à quel projet de Projets (son id) et dans quelle story la ranger
+  actions: z.array(z.object({
+    title: TEXT(300).min(1, 'Chaque action a un titre'),
+    detail: TEXT(4000).default(''),
+    project: z.string().regex(/^[a-z0-9-]+$/, 'Projet attendu : son id dans Projets (minuscules, chiffres, tirets)').max(80),
+    story: TEXT(300).default('').transform((t) => t || DEFAULT_STORY),
+  }).transform((a) => ({ ...a, taskId: null }))).max(20).default([]),
   cost: z.number().finite().min(0).max(1000).default(0),
 }).superRefine((e, ctx) => {
   if (e.kind === 'theme' && !e.theme) ctx.addIssue({ code: 'custom', message: 'Un dossier (kind « theme ») dit son sujet (theme)' });

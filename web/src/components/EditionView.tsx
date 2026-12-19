@@ -1,9 +1,9 @@
 // Une édition en grand : en-tête, chiffres clés, corps, paroles d'agents, sources.
 import { useState } from 'react';
-import { Bot, Building2, ExternalLink, Home, Newspaper, Telescope, Trash2, type LucideIcon } from 'lucide-react';
+import { Bot, Building2, Check, ExternalLink, Home, ListPlus, Newspaper, Telescope, Trash2, type LucideIcon } from 'lucide-react';
 import { Panel, Stat, fmt } from 'vibe-design';
 import type { Edition, Settings, ThemeKind } from '@shared/types';
-import { useDeleteEdition, useTeam } from '@/lib/queries';
+import { useAddTask, useDeleteEdition, useTeam } from '@/lib/queries';
 import { Avatar } from './Avatar';
 import { Markdown } from './Markdown';
 
@@ -21,7 +21,7 @@ export const money = (n: number) => `${fmt(n, n > 0 && n < 10 ? 2 : 0)} $`;
 export function EditionView({ e, settings }: { e: Edition; settings?: Settings }) {
   const { label, icon: Icon } = themeInfo(e.theme, settings);
   const dossier = e.kind === 'theme';
-  const aside = e.interviews.length > 0 || e.sources.length > 0;
+  const aside = e.actions.length > 0 || e.interviews.length > 0 || e.sources.length > 0;
   const team = useTeam().data;
   return (
     <article id={e.id} className="flex scroll-mt-20 flex-col gap-4">
@@ -46,6 +46,7 @@ export function EditionView({ e, settings }: { e: Edition; settings?: Settings }
           : <Panel><p className="text-sm text-muted">Pas de texte pour cette édition.</p></Panel>}
         {aside && (
           <div className="flex flex-col gap-4">
+            {e.actions.length > 0 && <Actions e={e} />}
             {e.interviews.length > 0 && (
               <Panel title="Paroles d’agents">
                 <div className="flex flex-col gap-3">
@@ -83,6 +84,38 @@ export function EditionView({ e, settings }: { e: Edition; settings?: Settings }
   );
 }
 
+/** Ce qui mérite d'être traité : chaque élément peut devenir une tâche dans Projets, rangée dans sa story. */
+function Actions({ e }: { e: Edition }) {
+  const add = useAddTask();
+  return (
+    <Panel title="À traiter">
+      <ul className="flex flex-col gap-3">
+        {e.actions.map((a, i) => {
+          const busy = add.isPending && add.variables?.id === e.id && add.variables.index === i;
+          return (
+            <li key={i} className="flex flex-col gap-1.5 rounded-lg border border-line bg-panel-2/60 p-3">
+              <span className="text-sm font-semibold text-text">{a.title}</span>
+              {a.detail && <p className="text-xs leading-relaxed whitespace-pre-line text-text/75">{a.detail}</p>}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="label min-w-0 truncate" title={`Projet « ${a.project} », story « ${a.story} »`}>{a.project} · {a.story}</span>
+                {a.taskId ? (
+                  <a href={`${PROJETS}/p/${encodeURIComponent(a.project)}?t=${encodeURIComponent(a.taskId)}`} target="_blank" rel="noopener noreferrer"
+                    className="chip ml-auto border-hud/40 bg-hud/10 text-hud hover:underline"><Check size={12} /> Dans Projets</a>
+                ) : (
+                  <button type="button" className="btn ml-auto" disabled={busy} onClick={() => add.mutate({ id: e.id, index: i })}>
+                    <ListPlus size={13} /> {busy ? 'Ajout…' : 'Ajouter une tâche'}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
+const PROJETS = 'https://projects.lefeyer.fr';
 const hostOf = (url: string) => { try { return new URL(url).host.replace(/^www\./, ''); } catch { return url; } };
 
 /** Suppression en deux temps : « Supprimer », puis « Oui, supprimer ». */

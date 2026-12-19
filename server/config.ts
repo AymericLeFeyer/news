@@ -13,6 +13,10 @@ export const DB_FILE = process.env.DB_FILE || path.join(DATA_DIR, 'news.db');
 export const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://news.lefeyer.fr').replace(/\/$/, '');
 /** Le QG (IP locale du homelab, sans Pangolin) : la tête des agents, lue dans son `GET /api/team`. */
 export const QG_URL = (process.env.QG_URL || 'http://192.168.68.87:3280').replace(/\/$/, '');
+/** Projets (IP locale du homelab, sans Pangolin ni en-tête Origin) : où partent les tâches « Ajouter une tâche ». */
+export const PROJETS_URL = (process.env.PROJETS_URL || 'http://192.168.68.87:3290').replace(/\/$/, '');
+/** Adresse publique de Projets : le lien vers la tâche créée. */
+export const PROJETS_PUBLIC_URL = (process.env.PROJETS_PUBLIC_URL || 'https://projects.lefeyer.fr').replace(/\/$/, '');
 /** Taille maximale d'une requête du Journaliste (200 Ko). */
 export const AGENT_MAX_BYTES = 200 * 1024;
 /** Longueur minimale du jeton du Journaliste. */

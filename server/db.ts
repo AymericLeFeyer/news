@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { DB_FILE } from './config.ts';
 import { DEFAULT_SETTINGS } from './seed.ts';
-import type { Day, Edition, EditionKind, EditionSummary, Settings } from '../shared/types.ts';
+import type { Action, Day, Edition, EditionKind, EditionSummary, Settings } from '../shared/types.ts';
 
 export const db = new DatabaseSync(DB_FILE);
 db.exec('PRAGMA journal_mode = WAL;');
@@ -18,6 +18,8 @@ const MIGRATIONS = [
    -- une seule édition par (jour, type, sujet) : un nouvel envoi remplace l'ancien
    CREATE UNIQUE INDEX idx_editions_key ON editions (date, kind, ifnull(theme, ''));
    CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL, updated_at TEXT NOT NULL);`,
+  // ce qui mérite une tâche dans Projets
+  `ALTER TABLE editions ADD COLUMN actions TEXT NOT NULL DEFAULT '[]';`,
 ];
 const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
 for (let v = version; v < MIGRATIONS.length; v++) {
@@ -28,13 +30,13 @@ for (let v = version; v < MIGRATIONS.length; v++) {
 // ── éditions ──
 interface EditionRow {
   id: string; date: string; kind: string; theme: string | null; title: string; summary: string; body?: string;
-  interviews: string; kpis: string; sources: string; cost: number; created_at: string; updated_at: string;
+  interviews: string; kpis: string; sources: string; actions: string; cost: number; created_at: string; updated_at: string;
 }
 const json = <T>(s: string, fallback: T): T => { try { return JSON.parse(s) as T; } catch { return fallback; } };
 function toSummary(r: EditionRow): EditionSummary {
   return {
     id: r.id, date: r.date, kind: r.kind as EditionKind, theme: r.theme, title: r.title, summary: r.summary,
-    interviews: json(r.interviews, []), kpis: json(r.kpis, []), sources: json(r.sources, []), cost: r.cost,
+    interviews: json(r.interviews, []), kpis: json(r.kpis, []), sources: json(r.sources, []), actions: json(r.actions, []), cost: r.cost,
     createdAt: r.created_at, updatedAt: r.updated_at,
   };
 }
@@ -42,7 +44,7 @@ const toEdition = (r: EditionRow): Edition => ({ ...toSummary(r), body: r.body ?
 
 /** Ordre d'affichage : le plus récent d'abord, la quotidienne avant les dossiers d'un même jour. */
 const ORDER = `ORDER BY date DESC, kind = 'theme', theme, created_at`;
-const LIST_COLS = 'id, date, kind, theme, title, summary, interviews, kpis, sources, cost, created_at, updated_at';
+const LIST_COLS = 'id, date, kind, theme, title, summary, interviews, kpis, sources, actions, cost, created_at, updated_at';
 
 export interface EditionFilter { kind?: EditionKind; theme?: string; before?: string; limit?: number }
 function where(f: EditionFilter): { sql: string; params: string[] } {
@@ -73,21 +75,38 @@ export function getEdition(id: string): Edition | null {
 
 export type EditionInput = Omit<Edition, 'id' | 'createdAt' | 'updatedAt'>;
 
-/** Enregistre une édition ; s'il y en a déjà une pour ce (jour, type, sujet), elle est remplacée (même id). */
+/** Les mêmes (projet, titre) : l'élément d'avant et celui qu'on republie sont le même. */
+const sameAction = (a: Pick<Action, 'project' | 'title'>, b: Pick<Action, 'project' | 'title'>) =>
+  a.project === b.project && a.title.trim().toLowerCase() === b.title.trim().toLowerCase();
+
+/**
+ * Enregistre une édition ; s'il y en a déjà une pour ce (jour, type, sujet), elle est remplacée (même id).
+ * Une action déjà passée en tâche garde sa tâche (même projet, même titre) : pas de doublon dans Projets.
+ */
 export function upsertEdition(e: EditionInput): { edition: Edition; replaced: boolean } {
   const now = new Date().toISOString();
   const existing = db.prepare("SELECT id FROM editions WHERE date = ? AND kind = ? AND ifnull(theme, '') = ?")
     .get(e.date, e.kind, e.theme ?? '') as { id: string } | undefined;
-  const cols = [e.title, e.summary, e.body, JSON.stringify(e.interviews), JSON.stringify(e.kpis), JSON.stringify(e.sources), e.cost];
+  const before = existing ? getEdition(existing.id)!.actions : [];
+  const actions = e.actions.map((a) => ({ ...a, taskId: a.taskId ?? before.find((b) => b.taskId && sameAction(a, b))?.taskId ?? null }));
+  const cols = [e.title, e.summary, e.body, JSON.stringify(e.interviews), JSON.stringify(e.kpis), JSON.stringify(e.sources), JSON.stringify(actions), e.cost];
   if (existing) {
-    db.prepare('UPDATE editions SET title = ?, summary = ?, body = ?, interviews = ?, kpis = ?, sources = ?, cost = ?, updated_at = ? WHERE id = ?')
+    db.prepare('UPDATE editions SET title = ?, summary = ?, body = ?, interviews = ?, kpis = ?, sources = ?, actions = ?, cost = ?, updated_at = ? WHERE id = ?')
       .run(...cols, now, existing.id);
     return { edition: getEdition(existing.id)!, replaced: true };
   }
   const id = crypto.randomUUID();
-  db.prepare(`INSERT INTO editions (id, date, kind, theme, title, summary, body, interviews, kpis, sources, cost, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, e.date, e.kind, e.theme, ...cols, now, now);
+  db.prepare(`INSERT INTO editions (id, date, kind, theme, title, summary, body, interviews, kpis, sources, actions, cost, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, e.date, e.kind, e.theme, ...cols, now, now);
   return { edition: getEdition(id)!, replaced: false };
+}
+
+/** Note la tâche créée dans Projets pour l'action n° `index` d'une édition. */
+export function setActionTask(id: string, index: number, taskId: string): Edition {
+  const e = getEdition(id)!;
+  const actions = e.actions.map((a, i) => (i === index ? { ...a, taskId } : a));
+  db.prepare('UPDATE editions SET actions = ? WHERE id = ?').run(JSON.stringify(actions), id);
+  return getEdition(id)!;
 }
 
 export function deleteEdition(id: string): boolean {

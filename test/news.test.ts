@@ -17,14 +17,37 @@ const TEAM = { agents: [
   { name: 'sans id', color: '#000' },
 ] };
 
+// … qui fait aussi le faux Projets : un projet « news » avec une story, les créations notées
+interface FakeItem { id: string; projectId: string; kind: string; title: string; parentId?: string | null; description?: string; origin?: string }
+const fakeItems: FakeItem[] = [{ id: 's1', projectId: 'news', kind: 'story', title: 'Pour la prochaine édition' }];
+const created: FakeItem[] = [];
+
 before(async () => {
   const { createServer: http } = await import('node:http');
   fakeQg = http((req, res) => {
-    if (req.url === '/api/team') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(TEAM)); return; }
-    res.writeHead(404); res.end();
+    const json = (status: number, data: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
+    const url = new URL(req.url ?? '/', 'http://x');
+    if (url.pathname === '/api/team') return json(200, TEAM);
+    if (req.method === 'GET' && url.pathname === '/api/items') {
+      const p = url.searchParams.get('project');
+      if (p !== 'news') return json(404, { error: 'Introuvable' });
+      return json(200, fakeItems.filter((i) => i.projectId === p && i.kind === url.searchParams.get('kind')));
+    }
+    if (req.method === 'POST' && url.pathname === '/api/items') {
+      let raw = '';
+      req.on('data', (c) => { raw += c; });
+      req.on('end', () => {
+        const item = { ...(JSON.parse(raw) as FakeItem), id: `i${fakeItems.length + 1}`, origin: req.headers.origin };
+        fakeItems.push(item); created.push(item);
+        json(200, item);
+      });
+      return;
+    }
+    json(404, { error: 'Introuvable' });
   });
   await new Promise<void>((r) => fakeQg.listen(0, '127.0.0.1', r));
   process.env.QG_URL = `http://127.0.0.1:${(fakeQg.address() as AddressInfo).port}`;
+  process.env.PROJETS_URL = process.env.QG_URL;
   process.env.NEWS_TOKEN = TOKEN;
   const { createServer } = await import('../server/app.ts');
   server = createServer();
@@ -191,4 +214,55 @@ test('l’équipe du QG : nom, couleur et tenue de chaque agent, pour leur tête
     { id: 'developpeur', name: 'Le Développeur', color: '#5fd4ff', look: { hat: { kind: 'bonnet', color: '#2b3242' } } },
     { id: 'coach', name: 'Le Coach', color: '#f0782f' },
   ]);
+});
+
+test('« Ajouter une tâche » : la tâche part dans Projets, rangée dans sa story, une seule fois', async () => {
+  const actions = [
+    { title: 'Changer la pile du capteur du salon', detail: 'Batterie à 8 %.', project: 'news', story: 'pour la prochaine ÉDITION' },
+    { title: 'Ranger les vieux sujets', project: 'news' },
+    { title: 'Un projet qui n’existe pas', project: 'nulle-part' },
+  ];
+  const r = await agent<{ edition: Edition }>('POST', '/api/agent/editions', { ...daily('2026-11-15'), actions });
+  assert.equal(r.status, 200);
+  const e = r.data.edition;
+  assert.deepEqual(e.actions.map((a) => [a.story, a.taskId]), [['pour la prochaine ÉDITION', null], ['Depuis News', null], ['Depuis News', null]]);
+
+  // story existante (même titre, casse ignorée) : la tâche y est rangée, avec un lien vers l'édition
+  const t1 = await call<{ edition: Edition; taskId: string; url: string; created: boolean }>('POST', `/api/editions/${e.id}/actions/0/task`, {});
+  assert.equal(t1.status, 200);
+  assert.equal(t1.data.created, true);
+  const task = created.at(-1)!;
+  assert.deepEqual([task.projectId, task.kind, task.parentId, task.title, task.origin], ['news', 'tache', 's1', 'Changer la pile du capteur du salon', undefined]);
+  assert.match(task.description!, /^Batterie à 8 %\.\n\nVenu de News : l’édition du 2026-11-15/);
+  assert.equal(t1.data.url, `https://projects.lefeyer.fr/p/news?t=${task.id}`);
+  assert.equal(t1.data.edition.actions[0]!.taskId, task.id);
+
+  // deuxième clic : pas de doublon
+  const n = created.length;
+  const again = await call<{ created: boolean; taskId: string }>('POST', `/api/editions/${e.id}/actions/0/task`, {});
+  assert.equal(again.data.created, false);
+  assert.equal(again.data.taskId, task.id);
+  assert.equal(created.length, n);
+
+  // story absente : créée d'abord (« Depuis News »), puis la tâche dedans
+  const t2 = await call<{ taskId: string }>('POST', `/api/editions/${e.id}/actions/1/task`, {});
+  assert.equal(t2.status, 200);
+  const [story, task2] = created.slice(-2);
+  assert.deepEqual([story!.kind, story!.title], ['story', 'Depuis News']);
+  assert.equal(task2!.parentId, story!.id);
+
+  // projet inconnu dans Projets : 400 lisible ; action inexistante : 404
+  const bad = await call<{ error: string }>('POST', `/api/editions/${e.id}/actions/2/task`, {});
+  assert.equal(bad.status, 400);
+  assert.match(bad.data.error, /nulle-part/);
+  assert.equal((await call('POST', `/api/editions/${e.id}/actions/9/task`, {})).status, 404);
+
+  // le Journaliste republie l'édition : la tâche déjà créée reste liée (même projet, même titre)
+  const re = await agent<{ edition: Edition }>('POST', '/api/agent/editions', { ...daily('2026-11-15'), actions });
+  assert.equal(re.data.edition.actions[0]!.taskId, task.id);
+  assert.equal(re.data.edition.actions[2]!.taskId, null);
+
+  // projet mal écrit : refusé à la publication
+  const ko = await agent<{ error: string }>('POST', '/api/agent/editions', { ...daily('2026-11-16'), actions: [{ title: 'x', project: 'Pas Un Id' }] });
+  assert.equal(ko.status, 400);
 });

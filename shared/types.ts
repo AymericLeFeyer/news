@@ -39,6 +39,26 @@ export interface Kpi {
   hint?: string;
 }
 
+/**
+ * Un élément de l'édition qui appelle une action (un souci relevé, une idée, une mise à jour à faire…) : le Journaliste
+ * dit à quel projet de Projets il se rattache ; un bouton crée la tâche, rangée dans une story.
+ */
+export interface Action {
+  /** le titre de la tâche */
+  title: string;
+  /** ce qu'il faut faire et pourquoi (description de la tâche) */
+  detail: string;
+  /** id du projet dans Projets (« qg-aylabs », « news »…) */
+  project: string;
+  /** titre de la story où ranger la tâche : reprise si elle existe, créée sinon */
+  story: string;
+  /** id de la tâche une fois créée dans Projets */
+  taskId: string | null;
+}
+
+/** Story par défaut des tâches venues de News. */
+export const DEFAULT_STORY = 'Depuis News';
+
 export interface Source {
   title: string;
   url: string;
@@ -59,6 +79,8 @@ export interface Edition {
   interviews: Interview[];
   kpis: Kpi[];
   sources: Source[];
+  /** ce qui mérite une tâche dans Projets */
+  actions: Action[];
   /** ce qu'a coûté l'édition, en $ */
   cost: number;
   createdAt: string;

@@ -13,6 +13,25 @@ export interface Interview {
   text: string;
 }
 
+/** La tenue d'un agent du QG (copie du type `Look` de ~/Git/qg-aylabs/shared/types.ts). */
+export interface Look {
+  hat?: { kind: 'casquette' | 'casquette-envers' | 'bonnet' | 'chapeau' | 'beret' | 'couronne' | 'casque-audio'; color: string };
+  glasses?: { kind: 'rondes' | 'carrees' | 'soleil'; color: string };
+  shirt?: { color: string; motif?: 'uni' | 'rayures' | 'logo' | 'eclair' | 'coeur'; motifColor?: string };
+  neck?: { kind: 'cravate' | 'noeud-pap' | 'echarpe' | 'collier'; color: string };
+  shoes?: string;
+  ring?: string;
+  antenna?: string;
+}
+
+/** Un agent du QG tel que News le dessine : lu dans `GET /api/team` du QG. */
+export interface TeamAgent {
+  id: string;
+  name: string;
+  color: string;
+  look?: Look;
+}
+
 /** Un chiffre clé de l'édition. */
 export interface Kpi {
   label: string;

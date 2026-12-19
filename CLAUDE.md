@@ -9,6 +9,7 @@ La gazette quotidienne du QG AyLabs (`~/Git/qg-aylabs`) : l'agent Journaliste (s
 ## API (`server/routes.ts`)
 - Interface, sans auth (Pangolin) : `GET /api/editions?kind=&theme=&before=&limit=` (sans body), `GET /api/editions/latest` (jour le plus récent : `{date, daily, theme, themes, prev, next}`), `GET /api/editions/day/:date`, `GET/DELETE /api/editions/:id`, `GET/PUT /api/settings`.
 - Journaliste, `Authorization: Bearer <NEWS_TOKEN>` (≥ 24 caractères, comparé à temps constant, vérifié avant de lire le corps ; absent → 503) : `GET /api/agent/settings` (réglages + `today: {date, weekday, theme}`), `GET /api/agent/editions?limit=&kind=&theme=` (avec body, 7 par défaut, 30 au plus), `POST /api/agent/editions` (upsert, corps ≤ 200 Ko). Seules ces routes passent sans la connexion Pangolin (news.lefeyer.fr).
+- `GET /api/team` : les agents du QG (id, nom, couleur, tenue), lus dans `GET <QG_URL>/api/team` (`server/qg.ts`, IP locale `http://192.168.68.87:3280`, cache 10 min). L'interface dessine leur tête dans « Paroles d'agents » avec `web/src/components/CharacterArt.tsx`, copie de celui du QG (à garder identique) ; QG injoignable → initiale.
 - Le Markdown est rendu par `web/src/components/Markdown.tsx` en éléments React (jamais de HTML injecté, liens http(s)/mailto seulement).
 
 ## Déploiement

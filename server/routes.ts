@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { route, parse, notFound, checkAgent } from './http.ts';
 import { deleteEdition, getDay, getEdition, getSettings, listEditions, listFullEditions, saveSettings, upsertEdition } from './db.ts';
+import { team } from './qg.ts';
 import { EDITION_KINDS, THEME_KINDS, WEEKDAYS, today, weekdayOf, type Settings } from '../shared/types.ts';
 
 const SLUG = z.string().regex(/^[a-z0-9-]+$/, 'Identifiant attendu en minuscules, chiffres et tirets').max(40);
@@ -36,6 +37,8 @@ export const SETTINGS = z.object({
 });
 
 route('GET', '/api/settings', () => getSettings());
+/** Les agents du QG (nom, couleur, tenue) : leur tête dans « Paroles d'agents ». */
+route('GET', '/api/team', () => team());
 route('PUT', '/api/settings', ({ body }) => saveSettings(parse(SETTINGS, body) as Settings));
 
 // ── éditions (interface) ──

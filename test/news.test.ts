@@ -3,20 +3,35 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Day, Edition, EditionSummary, Settings } from '../shared/types.ts';
+import type { Day, Edition, EditionSummary, Settings, TeamAgent } from '../shared/types.ts';
 
 const TOKEN = 'jeton-de-test-0123456789abcdef';
 let server: Server;
 let base = '';
 
+// un faux QG sur un port libre : son équipe (GET /api/team)
+let fakeQg: Server;
+const TEAM = { agents: [
+  { id: 'developpeur', name: 'Le Développeur', color: '#5fd4ff', look: { hat: { kind: 'bonnet', color: '#2b3242' } }, role: 'code' },
+  { id: 'coach', name: 'Le Coach', color: '#f0782f' },
+  { name: 'sans id', color: '#000' },
+] };
+
 before(async () => {
+  const { createServer: http } = await import('node:http');
+  fakeQg = http((req, res) => {
+    if (req.url === '/api/team') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(TEAM)); return; }
+    res.writeHead(404); res.end();
+  });
+  await new Promise<void>((r) => fakeQg.listen(0, '127.0.0.1', r));
+  process.env.QG_URL = `http://127.0.0.1:${(fakeQg.address() as AddressInfo).port}`;
   process.env.NEWS_TOKEN = TOKEN;
   const { createServer } = await import('../server/app.ts');
   server = createServer();
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-after(() => { server.closeAllConnections(); server.close(); });
+after(() => { server.closeAllConnections(); server.close(); fakeQg.closeAllConnections(); fakeQg.close(); });
 
 async function call<T = unknown>(method: string, path: string, body?: unknown, token: string | null = null): Promise<{ status: number; data: T }> {
   const headers: Record<string, string> = {};
@@ -167,4 +182,13 @@ test('réglages : validés (ids uniques, planning vers des sujets existants, heu
   const after = await call<Settings>('GET', '/api/settings');
   assert.equal(after.data.hour, '06:30');
   assert.ok(after.data.themes.some((t) => t.id === 'velo'));
+});
+
+test('l’équipe du QG : nom, couleur et tenue de chaque agent, pour leur tête', async () => {
+  const r = await call<TeamAgent[]>('GET', '/api/team');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data, [
+    { id: 'developpeur', name: 'Le Développeur', color: '#5fd4ff', look: { hat: { kind: 'bonnet', color: '#2b3242' } } },
+    { id: 'coach', name: 'Le Coach', color: '#f0782f' },
+  ]);
 });

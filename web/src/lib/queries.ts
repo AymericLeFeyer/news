@@ -1,7 +1,7 @@
 // Données de l'appli : lectures et écritures (react-query).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { Day, EditionKind, EditionSummary, Settings } from '@shared/types';
+import type { Day, EditionKind, EditionSummary, Settings, TeamAgent } from '@shared/types';
 import { api } from './api';
 
 /** Le jour le plus récent (sans date) ou un jour donné : quotidienne, dossiers, jours voisins. */
@@ -19,6 +19,9 @@ export const useEditions = (f: EditionFilter) => {
   if (f.theme) qs.set('theme', f.theme);
   return useQuery({ queryKey: ['editions', f], queryFn: () => api<EditionSummary[]>(`/api/editions?${qs}`), placeholderData: (prev) => prev });
 };
+
+/** Les agents du QG (nom, couleur, tenue), pour leur tête dans « Paroles d'agents ». */
+export const useTeam = () => useQuery({ queryKey: ['team'], queryFn: () => api<TeamAgent[]>('/api/team'), staleTime: 10 * 60_000 });
 
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/api/settings') });
 

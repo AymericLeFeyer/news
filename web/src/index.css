@@ -1,2 +1,12 @@
 @import 'tailwindcss';
 @import 'vibe-design/theme.css';
+
+/* Les personnages du QG (CharacterArt) : ils respirent et clignent des yeux, comme dans le QG. */
+.chr-body { transform-origin: 50% 100%; transform-box: fill-box; }
+.chr-idle .chr-body { animation: chr-breathe 3.2s ease-in-out infinite; }
+.chr-eyes { transform-origin: 50% 46px; transform-box: view-box; animation: chr-blink 4.6s infinite; }
+.chr-antenna { animation: chr-glow 2.4s ease-in-out infinite; }
+@keyframes chr-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.025, 0.975); } }
+@keyframes chr-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes chr-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .chr * { animation: none !important; } }

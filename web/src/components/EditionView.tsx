@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Bot, Building2, ExternalLink, Home, Newspaper, Telescope, Trash2, type LucideIcon } from 'lucide-react';
 import { Panel, Stat, fmt } from 'vibe-design';
 import type { Edition, Settings, ThemeKind } from '@shared/types';
-import { useDeleteEdition } from '@/lib/queries';
+import { useDeleteEdition, useTeam } from '@/lib/queries';
+import { Avatar } from './Avatar';
 import { Markdown } from './Markdown';
 
 export const KIND_ICON: Record<ThemeKind, LucideIcon> = { qg: Building2, agent: Bot, veille: Telescope, maison: Home };
@@ -21,6 +22,7 @@ export function EditionView({ e, settings }: { e: Edition; settings?: Settings }
   const { label, icon: Icon } = themeInfo(e.theme, settings);
   const dossier = e.kind === 'theme';
   const aside = e.interviews.length > 0 || e.sources.length > 0;
+  const team = useTeam().data;
   return (
     <article id={e.id} className="flex scroll-mt-20 flex-col gap-4">
       <header className="panel flex flex-col gap-2 p-5 md:p-6">
@@ -50,7 +52,7 @@ export function EditionView({ e, settings }: { e: Edition; settings?: Settings }
                   {e.interviews.map((it, i) => (
                     <figure key={i} className="rounded-lg border border-line bg-panel-2/60 p-3">
                       <figcaption className="mb-1.5 flex items-center gap-2">
-                        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-hud/15 font-mono text-xs text-hud">{it.name.replace(/^(le|la|l’|l')\s*/i, '').charAt(0).toUpperCase()}</span>
+                        <Avatar agent={team?.find((a) => a.id === it.agent)} name={it.name} />
                         <span className="min-w-0 truncate text-sm font-semibold text-text">{it.name}</span>
                       </figcaption>
                       <blockquote className="text-sm leading-relaxed whitespace-pre-line text-text/85">« {it.text} »</blockquote>

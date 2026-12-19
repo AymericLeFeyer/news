@@ -10,6 +10,9 @@ export interface Interview {
   agent: string;
   /** son nom affiché */
   name: string;
+  /** le résumé du Journaliste : 1 ou 2 phrases, le fait marquant, le chiffre ou le point à retenir ('' si absent) */
+  summary: string;
+  /** l'interview complète */
   text: string;
 }
 

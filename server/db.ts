@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { DB_FILE } from './config.ts';
 import { DEFAULT_SETTINGS } from './seed.ts';
-import type { Action, Day, Edition, EditionKind, EditionSummary, Settings } from '../shared/types.ts';
+import type { Action, Day, Edition, EditionKind, EditionSummary, Interview, Settings } from '../shared/types.ts';
 
 export const db = new DatabaseSync(DB_FILE);
 db.exec('PRAGMA journal_mode = WAL;');
@@ -36,7 +36,7 @@ const json = <T>(s: string, fallback: T): T => { try { return JSON.parse(s) as T
 function toSummary(r: EditionRow): EditionSummary {
   return {
     id: r.id, date: r.date, kind: r.kind as EditionKind, theme: r.theme, title: r.title, summary: r.summary,
-    interviews: json(r.interviews, []), kpis: json(r.kpis, []), sources: json(r.sources, []), actions: json(r.actions, []), cost: r.cost,
+    interviews: json<Interview[]>(r.interviews, []).map((i) => ({ ...i, summary: i.summary ?? '' })), kpis: json(r.kpis, []), sources: json(r.sources, []), actions: json(r.actions, []), cost: r.cost,
     createdAt: r.created_at, updatedAt: r.updated_at,
   };
 }

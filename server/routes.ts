@@ -95,7 +95,7 @@ const EDITION = z.object({
   title: TEXT(200).min(1, 'Donne un titre'),
   summary: TEXT(1500).default(''),
   body: z.string().max(200_000, 'Corps trop long (200 000 caractères au plus)').default(''),
-  interviews: z.array(z.object({ agent: SLUG, name: TEXT(80).min(1), text: TEXT(8000).min(1) })).max(30).default([]),
+  interviews: z.array(z.object({ agent: SLUG, name: TEXT(80).min(1), summary: TEXT(400).default(''), text: TEXT(8000).min(1) })).max(30).default([]),
   kpis: z.array(z.object({
     label: TEXT(60).min(1),
     value: z.union([z.string().trim().max(40), z.number().finite().transform(String)]),

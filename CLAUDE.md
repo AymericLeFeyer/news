@@ -3,7 +3,7 @@
 La gazette quotidienne du QG AyLabs (`~/Git/qg-aylabs`) : l'agent Journaliste (sur le Mac) écrit chaque jour une édition et un dossier, les pousse ici par l'API ; News les affiche et garde les réglages (heure de parution, sujet approfondi de chaque jour). Node 24 TypeScript (type stripping), `node:http`, `node:sqlite`, zod ; interface React 19 + Vite + Tailwind 4 + Vibe Design 1.9.0 (même base que `~/Git/projets`).
 
 ## Modèle (`shared/types.ts`)
-- `Edition` : `date` (AAAA-MM-JJ, jour couvert = parution), `kind` `daily` | `theme`, `theme` (id du sujet, dossiers seulement), `title`, `summary`, `body` (markdown), `interviews` [{agent, name, text}], `kpis` [{label, value, hint?}], `sources` [{title, url}], `actions` [{title, detail, project (id dans Projets), story (titre ; « Depuis News » par défaut), taskId}], `cost` ($). Unique par (date, kind, theme) : republier remplace (même id).
+- `Edition` : `date` (AAAA-MM-JJ, jour couvert = parution), `kind` `daily` | `theme`, `theme` (id du sujet, dossiers seulement), `title`, `summary`, `body` (markdown), `interviews` [{agent, name, summary (1-2 phrases, affiché en tête ; l’interview complète `text` se déplie), text}], `kpis` [{label, value, hint?}], `sources` [{title, url}], `actions` [{title, detail, project (id dans Projets), story (titre ; « Depuis News » par défaut), taskId}], `cost` ($). Unique par (date, kind, theme) : republier remplace (même id).
 - `Settings` (une ligne JSON) : `hour` HH:MM, `schedule` { lun…dim → id de sujet ou null }, `themes` [{id, label, kind `qg`|`agent`|`veille`|`maison`, brief, agent?}]. Sujets par défaut dans `server/seed.ts` (premier démarrage seulement).
 
 ## API (`server/routes.ts`)

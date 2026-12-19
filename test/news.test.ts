@@ -70,7 +70,10 @@ const agent = <T = unknown>(method: string, path: string, body?: unknown) => cal
 
 const daily = (date: string, title = 'Le QG a livré News') => ({
   date, kind: 'daily', title, summary: 'Deux phrases. Trois au plus.', body: '# Titre\n\nDu **texte**.',
-  interviews: [{ agent: 'developpeur', name: 'Le Développeur', text: 'J’ai fini la gazette.' }],
+  interviews: [
+    { agent: 'developpeur', name: 'Le Développeur', summary: 'News est en ligne.', text: 'J’ai fini la gazette.' },
+    { agent: 'coach', name: 'Le Coach', text: 'Rien à signaler.' },
+  ],
   kpis: [{ label: 'Tâches faites', value: 12 }, { label: 'Coût du jour', value: '3,20 $', hint: 'tous agents' }],
   sources: [{ title: 'Home Assistant 2026.12', url: 'https://www.home-assistant.io/blog/' }],
   cost: 0.42,
@@ -137,6 +140,9 @@ test('publier une édition, puis la renvoyer : elle est remplacée (même id)', 
 
   const one = await call<Edition>('GET', `/api/editions/${first.data.edition.id}`);
   assert.equal(one.data.interviews[0]!.name, 'Le Développeur');
+  assert.equal(one.data.interviews[0]!.summary, 'News est en ligne.', 'le résumé de l’interview est gardé');
+  assert.equal(one.data.interviews[1]!.summary, '', 'sans résumé : chaîne vide');
+  assert.equal(one.data.interviews[1]!.text, 'Rien à signaler.', 'l’interview complète est gardée');
 });
 
 test('le Journaliste relit ses derniers numéros, corps compris (7 par défaut, 30 au plus)', async () => {

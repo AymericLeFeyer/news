@@ -56,7 +56,15 @@ export function EditionView({ e, settings }: { e: Edition; settings?: Settings }
                         <Avatar agent={team?.find((a) => a.id === it.agent)} name={it.name} />
                         <span className="min-w-0 truncate text-sm font-semibold text-text">{it.name}</span>
                       </figcaption>
-                      <blockquote className="text-sm leading-relaxed whitespace-pre-line text-text/85">« {it.text} »</blockquote>
+                      {it.summary ? (
+                        <>
+                          <p className="text-sm leading-relaxed font-medium text-text">{it.summary}</p>
+                          <details className="group mt-1.5">
+                            <summary className="cursor-pointer text-xs text-muted select-none hover:text-hud">Lire l’interview</summary>
+                            <blockquote className="mt-1.5 text-sm leading-relaxed whitespace-pre-line text-text/85">« {it.text} »</blockquote>
+                          </details>
+                        </>
+                      ) : <blockquote className="text-sm leading-relaxed whitespace-pre-line text-text/85">« {it.text} »</blockquote>}
                     </figure>
                   ))}
                 </div>

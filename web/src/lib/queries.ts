@@ -1,7 +1,7 @@
 // Données de l'appli : lectures et écritures (react-query).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { Day, Edition, EditionKind, EditionSummary, Exclusion, ExclusionKind, Podcast, Settings, TeamAgent, Video, VideoRun } from '@shared/types';
+import type { Day, Edition, EditionKind, EditionSummary, Exclusion, ExclusionKind, Podcast, PodcastFeedback, Settings, TeamAgent, Video, VideoRun } from '@shared/types';
 import { api } from './api';
 
 /** Le jour le plus récent (sans date) ou un jour donné : quotidienne, dossiers, jours voisins. */
@@ -26,6 +26,25 @@ export const useTeam = () => useQuery({ queryKey: ['team'], queryFn: () => api<T
 /** Le podcast du daily (le dernier seulement, ou null). */
 export const usePodcast = () =>
   useQuery({ queryKey: ['podcast'], queryFn: () => api<{ podcast: Podcast | null }>('/api/podcast').then((r) => r.podcast), refetchInterval: 5 * 60_000 });
+
+export const usePodcastFeedback = () =>
+  useQuery({ queryKey: ['podcast-feedback'], queryFn: () => api<PodcastFeedback[]>('/api/podcast/feedback') });
+export function useAddPodcastFeedback() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (f: { text: string; t: number | null }) => api<PodcastFeedback>('/api/podcast/feedback', 'POST', f),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['podcast-feedback'] }); toast.success('Retour noté : le Journaliste en tiendra compte au prochain podcast'); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+export function useDeletePodcastFeedback() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/api/podcast/feedback/${id}`, 'DELETE'),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['podcast-feedback'] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
 
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/api/settings') });
 

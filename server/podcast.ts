@@ -2,14 +2,19 @@
 // (voix Piper, animation Remotion) juste après l'édition quotidienne. On ne garde que la DERNIÈRE : chaque envoi remplace
 // la précédente (fichier temporaire puis renommage, jamais de vidéo à moitié écrite).
 //  - Journaliste : `PUT /api/agent/podcast` (corps = le MP4 brut, ≤ 300 Mo ; en-tête `x-podcast-meta` = JSON en base64url).
+//  - Retours d'Aymeric (`podcast_feedback`) : il commente la vidéo (au moment `t` de la lecture) ; le Journaliste les relit
+//    tous avant le podcast suivant (`GET /api/agent/podcast/feedback`) et dit lesquels il a appliqués (`feedbackIds` de
+//    la fiche envoyée). Un retour reste valable tant qu'Aymeric ne le supprime pas.
 //  - Interface : `GET /api/podcast` (`{ podcast }`, la fiche ou null) et `GET /api/podcast/video` (lecture par plages : Safari l'exige).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { DATA_DIR } from './config.ts';
+import { db } from './db.ts';
 import { HttpError, bad, notFound, parse, route } from './http.ts';
-import type { Podcast } from '../shared/types.ts';
+import type { Podcast, PodcastFeedback } from '../shared/types.ts';
 
 export const PODCAST_MAX_BYTES = 300 * 1024 * 1024;
 const dir = () => DATA_DIR;
@@ -27,6 +32,8 @@ const META_SCHEMA = z.object({
     text: z.string().max(400).default(''),
   })).max(40).default([]),
   cost: z.number().finite().min(0).nullable().default(null),
+  /** les retours relus pour faire cette vidéo */
+  feedbackIds: z.array(z.string().max(60)).max(100).default([]),
 });
 
 export function readPodcast(): Podcast | null {
@@ -63,7 +70,10 @@ export async function savePodcast(req: IncomingMessage): Promise<Podcast> {
   const head = Buffer.alloc(8);
   const fd = fs.openSync(tmp, 'r'); fs.readSync(fd, head, 0, 8, 0); fs.closeSync(fd);
   if (size < 1024 || head.subarray(4, 8).toString('latin1') !== 'ftyp') { fs.rmSync(tmp, { force: true }); throw bad('Ce n’est pas une vidéo MP4'); }
-  const podcast: Podcast = { ...meta, size, updatedAt: new Date().toISOString() };
+  const { feedbackIds, ...rest } = meta;
+  const podcast: Podcast = { ...rest, size, updatedAt: new Date().toISOString() };
+  const mark = db.prepare('UPDATE podcast_feedback SET applied_in = ? WHERE id = ?');
+  for (const id of feedbackIds) mark.run(meta.date, id);
   fs.renameSync(tmp, VIDEO());
   fs.writeFileSync(META(), JSON.stringify(podcast));
   return podcast;
@@ -94,3 +104,27 @@ export function streamPodcast(req: IncomingMessage, res: ServerResponse): void {
 }
 
 route('GET', '/api/podcast', () => ({ podcast: readPodcast() }));
+
+// ── les retours d'Aymeric ──
+interface FeedbackRow { id: string; podcast_date: string | null; t: number | null; text: string; applied_in: string | null; created_at: string }
+const toFeedback = (r: FeedbackRow): PodcastFeedback => ({ id: r.id, podcastDate: r.podcast_date, t: r.t, text: r.text, appliedIn: r.applied_in, createdAt: r.created_at });
+export const listFeedback = (limit = 100): PodcastFeedback[] =>
+  (db.prepare('SELECT * FROM podcast_feedback ORDER BY created_at DESC, rowid DESC LIMIT ?').all(limit) as unknown as FeedbackRow[]).map(toFeedback);
+
+const FEEDBACK = z.object({
+  text: z.string().trim().min(2, 'Écris ton retour').max(2000, '2000 caractères au plus'),
+  t: z.number().finite().min(0).max(3600).nullable().default(null),
+});
+route('GET', '/api/podcast/feedback', () => listFeedback());
+route('POST', '/api/podcast/feedback', ({ body }) => {
+  const f = parse(FEEDBACK, body);
+  const row: FeedbackRow = { id: crypto.randomUUID(), podcast_date: readPodcast()?.date ?? null, t: f.t, text: f.text, applied_in: null, created_at: new Date().toISOString() };
+  db.prepare('INSERT INTO podcast_feedback (id, podcast_date, t, text, applied_in, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(row.id, row.podcast_date, row.t, row.text, row.applied_in, row.created_at);
+  return toFeedback(row);
+});
+route('DELETE', '/api/podcast/feedback/:id', ({ params }) => {
+  if (!db.prepare('DELETE FROM podcast_feedback WHERE id = ?').run(params.id!).changes) throw notFound();
+  return { ok: true };
+});
+/** Pour le Journaliste : tous les retours encore là, du plus ancien au plus récent. */
+route('GET', '/api/agent/podcast/feedback', () => listFeedback(50).reverse());

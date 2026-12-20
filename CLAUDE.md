@@ -21,6 +21,7 @@ Le Journaliste regarde des vidéos YouTube la nuit (navigateur, sans clé API ni
 ## Podcast du daily (`server/podcast.ts`, lecteur `web/src/components/PodcastPlayer.tsx`)
 Après l'édition quotidienne, le Journaliste (sur le Mac, `moteur/podcast.ts` du QG) fait une vidéo de 5 min au plus où les chefs donnent leur récap à tour de rôle (voix Piper, animation Remotion) et l'envoie ici. **Seule la dernière est gardée** : `DATA_DIR/podcast.mp4` + `podcast.json`, remplacés à chaque envoi (temporaire puis renommage).
 - Journaliste : `PUT /api/agent/podcast` (corps = MP4 brut ≤ 300 Mo, vérifié par la boîte `ftyp` ; en-tête `x-podcast-meta` = JSON base64url `{date, title, duration, chapters [{t, agent, name, text}], cost}`). Traité dans `app.ts` hors du routeur JSON.
+- Retours d’Aymeric (table `podcast_feedback`) : commentaires sous la vidéo, au moment `t` ; `GET/POST /api/podcast/feedback`, `DELETE /api/podcast/feedback/:id` ; le Journaliste les relit tous (`GET /api/agent/podcast/feedback`) avant chaque podcast et renvoie ceux appliqués dans `feedbackIds` (→ « pris en compte le … »). Un retour vaut tant qu’il n’est pas supprimé.
 - Interface : `GET /api/podcast` → `{ podcast }` (ou null), `GET /api/podcast/video` (lecture par plages, obligatoire pour Safari / iPhone). Le lecteur s'affiche sur la page du jour du podcast (`podcast.date === day.date`), chapitres cliquables avec la tête de chaque agent.
 
 ## Déploiement

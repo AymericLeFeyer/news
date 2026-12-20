@@ -29,6 +29,10 @@ const MIGRATIONS = [
    CREATE TABLE video_exclusions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL, from_video TEXT, created_at TEXT NOT NULL);
    CREATE UNIQUE INDEX idx_video_exclusions_key ON video_exclusions (kind, lower(value));
    CREATE TABLE video_run (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);`,
+  // les retours d'Aymeric sur le podcast du daily (server/podcast.ts) : relus par le Journaliste avant chaque podcast
+  `CREATE TABLE podcast_feedback (
+     id TEXT PRIMARY KEY, podcast_date TEXT, t REAL, text TEXT NOT NULL, applied_in TEXT, created_at TEXT NOT NULL
+   );`,
 ];
 const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
 for (let v = version; v < MIGRATIONS.length; v++) {

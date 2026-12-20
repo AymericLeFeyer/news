@@ -295,3 +295,6 @@ export interface Podcast {
   date: string; title: string; duration: number; chapters: PodcastChapter[]; cost: number | null;
   size: number; updatedAt: string;
 }
+
+/** Un retour d'Aymeric sur le podcast (au moment `t` de la vidéo du `podcastDate`), relu avant chaque podcast suivant. */
+export interface PodcastFeedback { id: string; podcastDate: string | null; t: number | null; text: string; appliedIn: string | null; createdAt: string }

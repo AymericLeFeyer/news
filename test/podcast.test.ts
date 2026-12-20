@@ -69,3 +69,22 @@ test('envoi, remplacement, lecture par plages', async () => {
   assert.ok(bytes.every((b) => b === 2));
   assert.equal((await fetch(`${base}/api/podcast/video`, { headers: { range: 'bytes=9000-' } })).status, 416);
 });
+
+test('les retours d’Aymeric : notés, lus par le Journaliste, marqués « pris en compte », supprimables', async () => {
+  const post = (b: unknown) => fetch(`${base}/api/podcast/feedback`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+  assert.equal((await post({ text: '' })).status, 400);
+  const a = await (await post({ text: 'Plus court, et commence par la santé', t: 42 })).json() as { id: string; podcastDate: string; t: number };
+  assert.equal(a.podcastDate, '2026-12-20');
+  assert.equal(a.t, 42);
+  const b = await (await post({ text: 'Tony parle trop vite' })).json() as { id: string };
+  assert.equal((await fetch(`${base}/api/agent/podcast/feedback`)).status, 401);
+  const forAgent = await (await fetch(`${base}/api/agent/podcast/feedback`, { headers: { authorization: `Bearer ${TOKEN}` } })).json() as { id: string; text: string }[];
+  assert.deepEqual(forAgent.map((f) => f.id), [a.id, b.id], 'du plus ancien au plus récent');
+  const m = Buffer.from(JSON.stringify({ date: '2026-12-21', title: 'x', duration: 10, feedbackIds: [a.id] })).toString('base64url');
+  assert.equal((await send(mp4(3), m)).status, 200);
+  const list = await (await fetch(`${base}/api/podcast/feedback`)).json() as { id: string; appliedIn: string | null }[];
+  assert.equal(list.find((f) => f.id === a.id)!.appliedIn, '2026-12-21');
+  assert.equal(list.find((f) => f.id === b.id)!.appliedIn, null);
+  assert.equal((await fetch(`${base}/api/podcast/feedback/${b.id}`, { method: 'DELETE' })).status, 200);
+  assert.equal((await fetch(`${base}/api/podcast/feedback/${b.id}`, { method: 'DELETE' })).status, 404);
+});

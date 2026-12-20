@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { routes, readBody, HttpError, notFound, checkAgent } from './http.ts';
 import { AGENT_MAX_BYTES, PUBLIC_URL } from './config.ts';
 import './routes.ts';
+import './videos.ts';
 
 const STATIC = path.resolve(process.env.STATIC_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
 
@@ -14,7 +15,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'referrer-policy': 'same-origin',
-  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; script-src 'self'",
+  'content-security-policy': "default-src 'self'; img-src 'self' data: https://i.ytimg.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; script-src 'self'",
 };
 
 const MIME: Record<string, string> = {

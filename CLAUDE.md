@@ -13,5 +13,10 @@ La gazette quotidienne du QG AyLabs (`~/Git/qg-aylabs`) : l'agent Journaliste (s
 - `GET /api/team` : les agents du QG (id, nom, couleur, tenue), lus dans `GET <QG_URL>/api/team` (`server/qg.ts`, IP locale `http://192.168.68.87:3280`, cache 10 min). L'interface dessine leur tête dans « Paroles d'agents » avec `web/src/components/CharacterArt.tsx`, copie de celui du QG (à garder identique) ; QG injoignable → initiale.
 - Le Markdown est rendu par `web/src/components/Markdown.tsx` en éléments React (jamais de HTML injecté, liens http(s)/mailto seulement).
 
+## Veille vidéo (`server/videos.ts`, onglet « Vidéos » `/videos`)
+Le Journaliste regarde des vidéos YouTube la nuit (navigateur, sans clé API ni analyse de l'image) et publie une analyse par vidéo. Modèle `Video` (unique par id YouTube, `status` pending | done | failed, `source` auto | manual), `Exclusion` (channel | topic), `VideoRun` (dernière veille), réglages `Settings.videos` {hour 00:00, perNight 3, maxCost 2 $, topics}.
+- Interface : `GET /api/videos` (sans `analysis`), `GET/DELETE /api/videos/:id`, `POST /api/videos {url, note}` (Aymeric colle une vidéo → pending), `GET/POST/DELETE /api/videos/run` (« Lancer la veille maintenant » → requested), `GET/POST /api/videos/exclusions`, `DELETE /api/videos/exclusions/:id`.
+- Journaliste (jeton) : `GET /api/agent/videos/plan` (réglages, exclusions, `requests` en attente, `seen`, `recent`, `run`, `runRequested`), `POST /api/agent/videos/run {status running|done|failed, trigger night|manual|request, count, cost, note}`, `POST /api/agent/videos` (upsert par id YouTube ; créateur évité refusé en 409 sauf vidéo demandée ; un échec n'écrase pas une analyse). Le moteur du QG lit le plan toutes les quelques minutes : veille demandée ou vidéo en attente → il lance le Journaliste.
+
 ## Déploiement
 Commit sur main puis `~/.claude/bin/ship ~/Git/news` (pipeline Release → stack Dockhand `news`, port 3300, volume `news-data`, variable `NEWS_TOKEN`). Tests : `npm test` (serveur réel sur un port libre), `npm run typecheck`.

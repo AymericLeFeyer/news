@@ -1,5 +1,13 @@
 // Réglages du premier démarrage : les sujets approfondis et leur jour.
-import type { Settings } from '../shared/types.ts';
+import type { Settings, VideoSettings } from '../shared/types.ts';
+
+/** La veille vidéo : à minuit, 3 vidéos, 2 $ au plus, sur les thèmes de la chaîne AyLabs. */
+export const DEFAULT_VIDEO_SETTINGS: VideoSettings = {
+  hour: '00:00',
+  perNight: 3,
+  maxCost: 2,
+  topics: ['Home Assistant et domotique', 'homelab et auto-hébergement', 'impression 3D', 'tests de produits tech et maison connectée', 'IA à la maison et vibe coding'],
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   hour: '07:00',
@@ -35,4 +43,5 @@ export const DEFAULT_SETTINGS: Settings = {
         + 'automatisations en erreur, mises à jour en attente, et la liste de ce qu’il faut changer ou réparer.',
     },
   ],
+  videos: DEFAULT_VIDEO_SETTINGS,
 };

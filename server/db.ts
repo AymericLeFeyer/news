@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { DB_FILE } from './config.ts';
-import { DEFAULT_SETTINGS } from './seed.ts';
+import { DEFAULT_SETTINGS, DEFAULT_VIDEO_SETTINGS } from './seed.ts';
 import type { Action, Day, Edition, EditionKind, EditionSummary, Interview, Settings } from '../shared/types.ts';
 
 export const db = new DatabaseSync(DB_FILE);
@@ -20,6 +20,15 @@ const MIGRATIONS = [
    CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL, updated_at TEXT NOT NULL);`,
   // ce qui mérite une tâche dans Projets
   `ALTER TABLE editions ADD COLUMN actions TEXT NOT NULL DEFAULT '[]';`,
+  // la veille vidéo (server/videos.ts) : les vidéos vues (une par id YouTube), ce qu'il faut éviter, la dernière veille
+  `CREATE TABLE videos (
+     id TEXT PRIMARY KEY, youtube_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL, source TEXT NOT NULL, data TEXT NOT NULL,
+     analyzed_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+   );
+   CREATE INDEX idx_videos_order ON videos (ifnull(analyzed_at, created_at) DESC);
+   CREATE TABLE video_exclusions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL, from_video TEXT, created_at TEXT NOT NULL);
+   CREATE UNIQUE INDEX idx_video_exclusions_key ON video_exclusions (kind, lower(value));
+   CREATE TABLE video_run (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);`,
 ];
 const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
 for (let v = version; v < MIGRATIONS.length; v++) {
@@ -127,7 +136,9 @@ export function getDay(date?: string): Day {
 // ── réglages (une seule ligne, en JSON) ──
 export function getSettings(): Settings {
   const r = db.prepare('SELECT data FROM settings WHERE id = 1').get() as { data: string } | undefined;
-  return r ? json(r.data, DEFAULT_SETTINGS) : structuredClone(DEFAULT_SETTINGS);
+  const s = r ? json(r.data, DEFAULT_SETTINGS) : structuredClone(DEFAULT_SETTINGS);
+  // réglages enregistrés avant la veille vidéo : ses valeurs par défaut
+  return { ...s, videos: { ...DEFAULT_VIDEO_SETTINGS, ...s.videos } };
 }
 export function saveSettings(s: Settings): Settings {
   db.prepare(`INSERT INTO settings (id, data, updated_at) VALUES (1, ?, ?)

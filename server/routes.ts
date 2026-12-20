@@ -4,6 +4,7 @@ import { route, parse, notFound, checkAgent, HttpError } from './http.ts';
 import { deleteEdition, getDay, getEdition, getSettings, listEditions, listFullEditions, saveSettings, setActionTask, upsertEdition } from './db.ts';
 import { createTask, taskUrl } from './projets.ts';
 import { team } from './qg.ts';
+import { DEFAULT_VIDEO_SETTINGS } from './seed.ts';
 import { DEFAULT_STORY, EDITION_KINDS, THEME_KINDS, WEEKDAYS, today, weekdayOf, type Settings } from '../shared/types.ts';
 
 const SLUG = z.string().regex(/^[a-z0-9-]+$/, 'Identifiant attendu en minuscules, chiffres et tirets').max(40);
@@ -25,6 +26,12 @@ export const SETTINGS = z.object({
   hour: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure attendue au format HH:MM'),
   schedule: z.object(Object.fromEntries(WEEKDAYS.map((d) => [d, SLUG.nullable().default(null)])) as Record<(typeof WEEKDAYS)[number], z.ZodDefault<z.ZodNullable<typeof SLUG>>>),
   themes: z.array(THEME).max(50, '50 sujets au plus'),
+  videos: z.object({
+    hour: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure de la veille vidéo attendue au format HH:MM'),
+    perNight: z.coerce.number().int().min(1, 'Au moins 1 vidéo par nuit').max(10, '10 vidéos par nuit au plus'),
+    maxCost: z.coerce.number().finite().min(0.1, 'Plafond de la veille vidéo : 0,10 $ au moins').max(20, 'Plafond de la veille vidéo : 20 $ au plus'),
+    topics: z.array(TEXT(120).min(1)).max(20, '20 thèmes au plus').transform((t) => [...new Set(t)]),
+  }).default(DEFAULT_VIDEO_SETTINGS),
 }).superRefine((s, ctx) => {
   const ids = new Set<string>();
   for (const t of s.themes) {

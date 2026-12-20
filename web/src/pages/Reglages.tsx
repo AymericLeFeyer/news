@@ -29,6 +29,8 @@ export function Reglages() {
     ...draft.themes.filter((t) => !t.label.trim()).map(() => 'Un sujet n’a pas de libellé.'),
     ...draft.themes.filter((t) => !/^[a-z0-9-]+$/.test(t.id)).map((t) => `Identifiant invalide : « ${t.id} » (minuscules, chiffres, tirets).`),
     ...ids.filter((id, i) => ids.indexOf(id) !== i).map((id) => `Deux sujets ont l’identifiant « ${id} ».`),
+    ...(!Number.isInteger(draft.videos.perNight) || draft.videos.perNight < 1 || draft.videos.perNight > 10 ? ['Veille vidéo : de 1 à 10 vidéos par nuit.'] : []),
+    ...(!(draft.videos.maxCost >= 0.1 && draft.videos.maxCost <= 20) ? ['Veille vidéo : plafond entre 0,10 $ et 20 $.'] : []),
     ...draft.themes.filter((t) => t.kind === 'agent' && !t.agent).map((t) => `« ${t.label || t.id} » : quel agent interroger ?`),
   ];
 
@@ -42,7 +44,7 @@ export function Reglages() {
     setFresh(next);
     set({ themes: draft.themes.filter((_, j) => j !== i) });
   };
-  const submit = () => save.mutate(draft, { onSuccess: (s) => { setDraft(structuredClone(s)); setFresh({}); } });
+  const submit = () => save.mutate({ ...draft, videos: { ...draft.videos, topics: draft.videos.topics.map((t) => t.trim()).filter(Boolean) } }, { onSuccess: (s) => { setDraft(structuredClone(s)); setFresh({}); } });
 
   const actions = (
     <>
@@ -154,6 +156,35 @@ export function Reglages() {
             );
           })}
         </div>
+      </Panel>
+
+      <Panel title="La veille vidéo">
+        <p className="mb-3 text-xs text-muted">
+          Chaque nuit, le Journaliste cherche des vidéos YouTube sur ces thèmes (toutes chaînes, sans ce qui est « À éviter » dans l’onglet Vidéos),
+          lit leurs chiffres publics et leurs commentaires, et en écrit l’analyse.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className="flex flex-col gap-1">
+            <span className="label">Heure</span>
+            <input type="time" value={draft.videos.hour} required className={`${field} h-9 font-mono`}
+              onChange={(e) => set({ videos: { ...draft.videos, hour: e.target.value } })} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Vidéos par nuit</span>
+            <input type="number" min={1} max={10} value={draft.videos.perNight} className={`${field} h-9 font-mono`}
+              onChange={(e) => set({ videos: { ...draft.videos, perNight: Number(e.target.value) } })} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Plafond par veille ($)</span>
+            <input type="number" min={0.1} max={20} step={0.1} value={draft.videos.maxCost} className={`${field} h-9 font-mono`}
+              onChange={(e) => set({ videos: { ...draft.videos, maxCost: Number(e.target.value) } })} />
+          </label>
+        </div>
+        <label className="mt-2 flex flex-col gap-1">
+          <span className="label">Thèmes cherchés (un par ligne)</span>
+          <textarea value={draft.videos.topics.join('\n')} rows={5} className={`${field} resize-y py-2 leading-relaxed`}
+            onChange={(e) => set({ videos: { ...draft.videos, topics: e.target.value.split('\n') } })} />
+        </label>
       </Panel>
 
       <Panel title="Le Journaliste">

@@ -1,7 +1,7 @@
 // Le cadre de Vibe Design et les pages.
 import { useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
-import { Archive, Newspaper, Settings as SettingsIcon } from 'lucide-react';
+import { Archive, Newspaper, MonitorPlay, Settings as SettingsIcon } from 'lucide-react';
 import { AppShell, SidebarSection, StatusRow, dayLabel, type NavItem } from 'vibe-design';
 import { today, weekdayOf } from '@shared/types';
 import { useDay, useSettings } from '@/lib/queries';
@@ -9,10 +9,12 @@ import { themeInfo } from '@/components/EditionView';
 import { Aujourdhui } from '@/pages/Aujourdhui';
 import { Archives } from '@/pages/Archives';
 import { Reglages } from '@/pages/Reglages';
+import { Videos } from '@/pages/Videos';
 
 const nav: NavItem[] = [
   { to: '/', label: 'Aujourd’hui', icon: Newspaper, end: true },
   { to: '/archives', label: 'Archives', icon: Archive },
+  { to: '/videos', label: 'Vidéos', icon: MonitorPlay },
   { to: '/reglages', label: 'Réglages', icon: SettingsIcon, bottom: true },
 ];
 
@@ -38,6 +40,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Aujourdhui />} />
         <Route path="/archives" element={<Archives />} />
+        <Route path="/videos" element={<Videos />} />
         <Route path="/reglages" element={<Reglages />} />
         <Route path="*" element={<Aujourdhui />} />
       </Routes>

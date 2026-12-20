@@ -142,6 +142,8 @@ export interface Settings {
   /** le sujet approfondi de chaque jour (id de sujet), ou rien */
   schedule: Record<Weekday, string | null>;
   themes: Theme[];
+  /** la veille vidéo de la nuit */
+  videos: VideoSettings;
 }
 
 /** Jour de la semaine d'une date AAAA-MM-JJ. */
@@ -155,3 +157,133 @@ export function today(now = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
+
+// ── la veille vidéo : le Journaliste regarde des vidéos YouTube la nuit (navigateur, sans clé API) ──
+/** `pending` : demandée par Aymeric, pas encore analysée ; `done` : analysée ; `failed` : le Journaliste n'a pas pu. */
+export const VIDEO_STATUSES = ['pending', 'done', 'failed'] as const;
+export type VideoStatus = (typeof VIDEO_STATUSES)[number];
+/** `auto` : trouvée par le Journaliste la nuit ; `manual` : collée par Aymeric dans l'onglet. */
+export const VIDEO_SOURCES = ['auto', 'manual'] as const;
+export type VideoSource = (typeof VIDEO_SOURCES)[number];
+
+/** Les chiffres publics lus sur la page de la vidéo (null : pas visibles). */
+export interface VideoStats {
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  /** abonnés de la chaîne */
+  subscribers: number | null;
+}
+
+export interface Video {
+  id: string;
+  /** l'identifiant YouTube (11 caractères) : une vidéo n'est analysée qu'une fois */
+  youtubeId: string;
+  url: string;
+  status: VideoStatus;
+  source: VideoSource;
+  /** ce qu'Aymeric veut savoir (demande manuelle), '' sinon */
+  note: string;
+  title: string;
+  channel: string;
+  channelUrl: string;
+  /** AAAA-MM-JJ, null si inconnue */
+  publishedAt: string | null;
+  /** « 12:34 », '' si inconnue */
+  duration: string;
+  /** le format (« tuto long », « short », « test produit », « vlog »…) */
+  format: string;
+  /** le thème AyLabs (« domotique », « homelab »…) */
+  topic: string;
+  stats: VideoStats;
+  /** le bref bilan, 1 à 3 phrases (affiché dans la liste) */
+  summary: string;
+  /** l'analyse complète, en markdown (affichée au clic) */
+  analysis: string;
+  /** ce que disent les commentaires */
+  audience: string;
+  /** ce qui marche : formats, accroches, rythme… à reprendre */
+  takeaways: string[];
+  /** un sujet de vidéo pour AyLabs, '' si rien */
+  idea: string;
+  /** pourquoi l'analyse a échoué (status « failed ») */
+  error: string;
+  /** ce qu'a coûté l'analyse, en $ */
+  cost: number;
+  analyzedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Ce que le Journaliste évite les nuits suivantes : un créateur (sa chaîne) ou un type de vidéo (sujet, format…). */
+export const EXCLUSION_KINDS = ['channel', 'topic'] as const;
+export type ExclusionKind = (typeof EXCLUSION_KINDS)[number];
+export const EXCLUSION_KIND_LABEL: Record<ExclusionKind, string> = { channel: 'Créateur', topic: 'Type de vidéo' };
+export interface Exclusion {
+  id: string;
+  kind: ExclusionKind;
+  /** le nom de la chaîne, ou le type de vidéo à éviter (« unboxing », « shorts »…) */
+  value: string;
+  /** la vidéo d'où vient l'exclusion, si elle vient d'un bouton */
+  fromVideo: string | null;
+  createdAt: string;
+}
+
+/** La veille de la nuit : à quelle heure, combien de vidéos, quel plafond de coût, sur quels thèmes. */
+export interface VideoSettings {
+  /** HH:MM (minuit par défaut) */
+  hour: string;
+  /** vidéos par nuit */
+  perNight: number;
+  /** plafond de coût par veille, en $ */
+  maxCost: number;
+  /** les thèmes AyLabs à chercher */
+  topics: string[];
+}
+
+/** La dernière veille vidéo, et la demande « Lancer la veille maintenant ». */
+export interface VideoRun {
+  /** idle : rien ; requested : Aymeric a demandé une veille, pas encore prise ; running : en cours ; done / failed : la dernière */
+  status: 'idle' | 'requested' | 'running' | 'done' | 'failed';
+  requestedAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** night : la veille de la nuit ; manual : demandée depuis l'onglet ; request : une vidéo collée par Aymeric */
+  trigger: 'night' | 'manual' | 'request' | null;
+  /** vidéos analysées par la dernière veille */
+  count: number;
+  cost: number;
+  /** un mot du Journaliste (ou l'erreur) */
+  note: string;
+}
+
+/** Ce que le Journaliste lit avant sa veille. */
+export interface VideoPlan {
+  settings: VideoSettings;
+  exclusions: Exclusion[];
+  /** les vidéos collées par Aymeric, à analyser en premier */
+  requests: Video[];
+  /** les vidéos déjà vues (à ne pas reprendre) */
+  seen: string[];
+  /** ses dernières analyses, pour ne pas se répéter */
+  recent: Pick<Video, 'youtubeId' | 'title' | 'channel' | 'format' | 'topic' | 'takeaways' | 'idea'>[];
+  run: VideoRun;
+  /** la veille complète est due : demandée depuis l'onglet */
+  runRequested: boolean;
+}
+
+/** L'identifiant YouTube d'une adresse (watch, youtu.be, shorts, live, embed) ou d'un identifiant nu ; null sinon. */
+export function youtubeId(input: string): string | null {
+  const s = input.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  let id: string | null | undefined = null;
+  if (host === 'youtu.be') id = u.pathname.split('/')[1];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    id = u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(shorts|live|embed|v)\/([^/]+)/.exec(u.pathname)?.[2];
+  }
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+export const youtubeUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;

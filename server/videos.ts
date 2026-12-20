@@ -98,7 +98,7 @@ export function plan(): VideoPlan {
     exclusions: listExclusions(),
     requests: (db.prepare(`SELECT * FROM videos WHERE status = 'pending' ORDER BY created_at LIMIT 20`).all() as unknown as VideoRow[]).map(toVideo),
     seen: done.map((r) => r.youtube_id),
-    recent: listVideos({ status: 'done', limit: 15 }).map(({ youtubeId, title, channel, format, topic, takeaways, idea }) => ({ youtubeId, title, channel, format, topic, takeaways, idea })),
+    recent: listVideos({ status: 'done', limit: 15 }).map(({ youtubeId, title, channel, format, topic, takeaways, idea, summary, stats, analyzedAt }) => ({ youtubeId, title, channel, format, topic, takeaways, idea, summary, stats, analyzedAt })),
     run,
     runRequested: run.status === 'requested',
   };

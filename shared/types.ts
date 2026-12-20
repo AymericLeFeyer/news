@@ -266,7 +266,7 @@ export interface VideoPlan {
   /** les vidéos déjà vues (à ne pas reprendre) */
   seen: string[];
   /** ses dernières analyses, pour ne pas se répéter */
-  recent: Pick<Video, 'youtubeId' | 'title' | 'channel' | 'format' | 'topic' | 'takeaways' | 'idea'>[];
+  recent: Pick<Video, 'youtubeId' | 'title' | 'channel' | 'format' | 'topic' | 'takeaways' | 'idea' | 'summary' | 'stats' | 'analyzedAt'>[];
   run: VideoRun;
   /** la veille complète est due : demandée depuis l'onglet */
   runRequested: boolean;

@@ -287,3 +287,11 @@ export function youtubeId(input: string): string | null {
   return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
 export const youtubeUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+
+/** Un passage du podcast : à `t` secondes, `agent` prend la parole (`text` : le début de ce qu'il dit). */
+export interface PodcastChapter { t: number; agent: string; name: string; text: string }
+/** Le podcast du daily (le dernier seulement) : la vidéo est servie par `GET /api/podcast/video`. */
+export interface Podcast {
+  date: string; title: string; duration: number; chapters: PodcastChapter[]; cost: number | null;
+  size: number; updatedAt: string;
+}

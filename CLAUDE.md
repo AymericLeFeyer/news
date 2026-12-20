@@ -18,5 +18,10 @@ Le Journaliste regarde des vidéos YouTube la nuit (navigateur, sans clé API ni
 - Interface : `GET /api/videos` (sans `analysis`), `GET/DELETE /api/videos/:id`, `POST /api/videos {url, note}` (Aymeric colle une vidéo → pending), `GET/POST/DELETE /api/videos/run` (« Lancer la veille maintenant » → requested), `GET/POST /api/videos/exclusions`, `DELETE /api/videos/exclusions/:id`.
 - Journaliste (jeton) : `GET /api/agent/videos/plan` (réglages, exclusions, `requests` en attente, `seen`, `recent`, `run`, `runRequested`), `POST /api/agent/videos/run {status running|done|failed, trigger night|manual|request, count, cost, note}`, `POST /api/agent/videos` (upsert par id YouTube ; créateur évité refusé en 409 sauf vidéo demandée ; un échec n'écrase pas une analyse). Le moteur du QG lit le plan toutes les quelques minutes : veille demandée ou vidéo en attente → il lance le Journaliste.
 
+## Podcast du daily (`server/podcast.ts`, lecteur `web/src/components/PodcastPlayer.tsx`)
+Après l'édition quotidienne, le Journaliste (sur le Mac, `moteur/podcast.ts` du QG) fait une vidéo de 5 min au plus où les chefs donnent leur récap à tour de rôle (voix Piper, animation Remotion) et l'envoie ici. **Seule la dernière est gardée** : `DATA_DIR/podcast.mp4` + `podcast.json`, remplacés à chaque envoi (temporaire puis renommage).
+- Journaliste : `PUT /api/agent/podcast` (corps = MP4 brut ≤ 300 Mo, vérifié par la boîte `ftyp` ; en-tête `x-podcast-meta` = JSON base64url `{date, title, duration, chapters [{t, agent, name, text}], cost}`). Traité dans `app.ts` hors du routeur JSON.
+- Interface : `GET /api/podcast` → `{ podcast }` (ou null), `GET /api/podcast/video` (lecture par plages, obligatoire pour Safari / iPhone). Le lecteur s'affiche sur la page du jour du podcast (`podcast.date === day.date`), chapitres cliquables avec la tête de chaque agent.
+
 ## Déploiement
 Commit sur main puis `~/.claude/bin/ship ~/Git/news` (pipeline Release → stack Dockhand `news`, port 3300, volume `news-data`, variable `NEWS_TOKEN`). Tests : `npm test` (serveur réel sur un port libre), `npm run typecheck`.

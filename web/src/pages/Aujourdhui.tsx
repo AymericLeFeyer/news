@@ -4,7 +4,8 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { ChevronLeft, ChevronRight, Newspaper } from 'lucide-react';
 import { Empty, Notice, PageHeader, dayLabel, longDate } from 'vibe-design';
 import { WEEKDAY_LABEL, today, weekdayOf } from '@shared/types';
-import { useDay, useSettings } from '@/lib/queries';
+import { useDay, usePodcast, useSettings } from '@/lib/queries';
+import { PodcastPlayer } from '@/components/PodcastPlayer';
 import { EditionView, themeInfo } from '@/components/EditionView';
 
 export function Aujourdhui() {
@@ -13,6 +14,7 @@ export function Aujourdhui() {
   const jour = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : null;
   const { data: day, error } = useDay(jour);
   const { data: settings } = useSettings();
+  const { data: podcast } = usePodcast();
   const { hash } = useLocation();
 
   // arrivée depuis les archives sur un dossier précis (#id)
@@ -59,6 +61,9 @@ export function Aujourdhui() {
         right={!latest && <Link to="/" className="btn">Dernière édition</Link>} />
 
       {latest && day.date < t && <Notice>Pas encore d’édition aujourd’hui. {next}</Notice>}
+
+      {/* le podcast n'existe que pour la dernière édition qui en a eu un : affiché sur la page de son jour */}
+      {podcast && podcast.date === day.date && <PodcastPlayer p={podcast} />}
 
       {day.daily
         ? <EditionView e={day.daily} settings={settings} />

@@ -8,6 +8,7 @@ import { routes, readBody, HttpError, notFound, checkAgent } from './http.ts';
 import { AGENT_MAX_BYTES, PUBLIC_URL } from './config.ts';
 import './routes.ts';
 import './videos.ts';
+import { savePodcast, streamPodcast } from './podcast.ts';
 
 const STATIC = path.resolve(process.env.STATIC_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
 
@@ -62,6 +63,9 @@ async function handle(req: IncomingMessage, res: ServerResponse, url: URL, send:
     // le Journaliste : jeton vérifié avant même de lire le corps, et corps limité à 200 Ko
     const agent = url.pathname.startsWith('/api/agent/');
     if (agent) checkAgent(req.headers);
+    // le podcast du daily : un MP4 brut à l'aller, une lecture par plages au retour (hors du routeur JSON)
+    if (agent && method === 'PUT' && url.pathname === '/api/agent/podcast') return send(200, await savePodcast(req));
+    if (['GET', 'HEAD'].includes(method) && url.pathname === '/api/podcast/video') return streamPodcast(req, res);
     for (const r of routes) {
       if (r.method !== method) continue;
       const m = r.re.exec(url.pathname);
